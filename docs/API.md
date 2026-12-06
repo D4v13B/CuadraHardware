@@ -255,7 +255,7 @@ Los errores de dispositivo se devuelven como texto descriptivo.
 
 ## CORS
 
-El agente responde con `Access-Control-Allow-Origin: *`, por lo que cualquier
-origen del navegador puede utilizar la API. No utiliza cookies ni credenciales
-CORS y sigue exigiendo el token Bearer. Las llamadas de servidor a servidor
-normalmente no incluyen `Origin`, pero también necesitan el token.
+El agente refleja cualquier encabezado `Origin` válido, permite el modo de
+credenciales del navegador y responde al preflight de acceso a red privada. No
+utiliza cookies y sigue exigiendo el token Bearer. Las llamadas de servidor a
+servidor normalmente no incluyen `Origin`, pero también necesitan el token.

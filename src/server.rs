@@ -304,15 +304,11 @@ async fn list_printers(State(state): State<Arc<AppState>>, headers: HeaderMap) -
 }
 
 async fn preflight(headers: HeaderMap) -> Response {
-    let Some(_origin) = valid_origin(&headers) else {
+    let Some(origin) = valid_origin(&headers) else {
         return (StatusCode::FORBIDDEN, "origen no permitido").into_response();
     };
-    let mut response = StatusCode::NO_CONTENT.into_response();
+    let mut response = with_cors(StatusCode::NO_CONTENT.into_response(), Some(&origin));
     let output = response.headers_mut();
-    output.insert(
-        header::ACCESS_CONTROL_ALLOW_ORIGIN,
-        HeaderValue::from_static("*"),
-    );
     output.insert(
         header::ACCESS_CONTROL_ALLOW_METHODS,
         HeaderValue::from_static("GET, POST, OPTIONS"),
@@ -324,10 +320,6 @@ async fn preflight(headers: HeaderMap) -> Response {
     output.insert(
         header::ACCESS_CONTROL_MAX_AGE,
         HeaderValue::from_static("600"),
-    );
-    output.insert(
-        "access-control-allow-private-network",
-        HeaderValue::from_static("true"),
     );
     response
 }
@@ -389,11 +381,17 @@ fn is_tester_origin(config: &Config, origin: &str) -> bool {
 }
 
 fn with_cors(mut response: Response, origin: Option<&str>) -> Response {
-    if origin.is_some() {
+    if let Some(origin) = origin.and_then(|origin| HeaderValue::from_str(origin).ok()) {
+        response
+            .headers_mut()
+            .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
         response.headers_mut().insert(
-            header::ACCESS_CONTROL_ALLOW_ORIGIN,
-            HeaderValue::from_static("*"),
+            header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+            HeaderValue::from_static("true"),
         );
+        response
+            .headers_mut()
+            .insert(header::VARY, HeaderValue::from_static("Origin"));
         response.headers_mut().insert(
             "access-control-allow-private-network",
             HeaderValue::from_static("true"),
@@ -404,7 +402,7 @@ fn with_cors(mut response: Response, origin: Option<&str>) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use super::{shutdown_signal, valid_origin, with_cors};
+    use super::{preflight, shutdown_signal, valid_origin, with_cors};
     use axum::{
         http::{HeaderMap, HeaderValue, header},
         response::IntoResponse,
@@ -427,18 +425,53 @@ mod tests {
     }
 
     #[test]
-    fn cors_response_allows_every_origin_without_credentials() {
+    fn cors_response_reflects_origin_and_allows_credentials() {
         let response = with_cors(().into_response(), Some("https://pos-credenciales.example"));
 
         assert_eq!(
             response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN),
-            Some(&HeaderValue::from_static("*"))
+            Some(&HeaderValue::from_static(
+                "https://pos-credenciales.example"
+            ))
         );
-        assert!(
+        assert_eq!(
             response
                 .headers()
-                .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS)
-                .is_none()
+                .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS),
+            Some(&HeaderValue::from_static("true"))
+        );
+        assert_eq!(
+            response.headers().get(header::VARY),
+            Some(&HeaderValue::from_static("Origin"))
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get("access-control-allow-private-network"),
+            Some(&HeaderValue::from_static("true"))
+        );
+    }
+
+    #[tokio::test]
+    async fn preflight_reflects_origin_and_allows_private_network() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://pos.example"),
+        );
+
+        let response = preflight(headers).await;
+
+        assert_eq!(response.status(), axum::http::StatusCode::NO_CONTENT);
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            Some(&HeaderValue::from_static("https://pos.example"))
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_CREDENTIALS),
+            Some(&HeaderValue::from_static("true"))
         );
         assert_eq!(
             response

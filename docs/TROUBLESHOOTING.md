@@ -118,10 +118,17 @@ requiere pegarlo.
 
 ## Error de CORS
 
-El agente responde con `Access-Control-Allow-Origin: *`. Si el POS se sirve por
-HTTPS, llame a `https://localhost:17443`; los navegadores pueden bloquear una
-llamada HTTP desde una página HTTPS como contenido mixto antes de contactar al
-agente.
+El agente refleja el encabezado `Origin` y admite tanto peticiones normales como
+clientes configurados con `credentials: "include"` o `withCredentials: true`.
+También responde al preflight de acceso a red privada requerido por los
+navegadores para llamar a loopback.
+
+Si el POS se sirve por HTTPS, llame a `https://localhost:17443`; los navegadores
+pueden bloquear una llamada HTTP desde una página HTTPS como contenido mixto
+antes de contactar al agente. Si persiste el error, abra primero
+`https://localhost:17443/health`: una advertencia de certificado indica un
+problema TLS, no CORS. Instale la CA local como se explica arriba y reinicie el
+navegador.
 
 ## No aparecen impresoras
 

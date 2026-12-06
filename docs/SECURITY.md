@@ -54,10 +54,11 @@ token mediante un proceso de emparejamiento o configuración segura.
 
 ## CORS y consola interna
 
-El agente responde con `Access-Control-Allow-Origin: *` para permitir cualquier
-origen CORS. No utiliza cookies ni credenciales CORS. La interfaz `/tester` es
-servida por el mismo agente y la autenticación Bearer permanece activa para las
-solicitudes externas.
+El agente refleja cualquier `Origin` válido y envía
+`Access-Control-Allow-Credentials: true`, de modo que también funciona con
+clientes que activan el modo de credenciales. El agente no utiliza cookies; la
+interfaz `/tester` es servida por el mismo agente y la autenticación Bearer
+permanece activa para las solicitudes externas.
 
 CORS protege el contexto del navegador, pero no sustituye la autenticación para
 programas locales. Los clientes que llaman directamente a la API deben usar el
