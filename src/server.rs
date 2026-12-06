@@ -95,7 +95,10 @@ pub async fn run_server(
         .route("/v1/session", get(local_token).options(preflight))
         .route("/v1/print", post(print_job).options(preflight))
         .route("/v1/printers", get(list_printers).options(preflight))
-        .route("/v1/device/identity", get(device_identity).options(preflight))
+        .route(
+            "/v1/device/identity",
+            get(device_identity).options(preflight),
+        )
         .with_state(state);
     let cancellation = cancellation.unwrap_or_default();
 
