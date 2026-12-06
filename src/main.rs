@@ -1,4 +1,5 @@
 mod config;
+mod device_identity;
 mod printer;
 mod security;
 mod server;
