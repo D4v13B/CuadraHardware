@@ -18,6 +18,14 @@ fn main() {
         return;
     }
 
+    if args.iter().any(|arg| arg == "--uninstall-ca") {
+        if let Err(error) = security::uninstall_local_ca() {
+            eprintln!("No se pudo quitar el certificado local: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     if args.iter().any(|arg| arg == "--service") {
         #[cfg(windows)]
         if let Err(error) = service::start_service_dispatcher() {

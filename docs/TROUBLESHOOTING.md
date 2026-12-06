@@ -95,14 +95,34 @@ Para reactivarlo:
 
 ## Advertencia de certificado
 
-Abra PowerShell como administrador:
+Abra PowerShell como administrador en la carpeta del ZIP o del proyecto:
+
+```powershell
+.\Install-LocalCa.ps1
+```
+
+Si instaló con Inno Setup o desde `Program Files`:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass `
+  -File "C:\Program Files\Cuadra POS Agent\install-local-ca.ps1" `
+  -Action Install
+```
+
+Compruebe el estado:
+
+```powershell
+.\installer\install-local-ca.ps1 -Action Status
+```
+
+También puede usarse el ejecutable (menos tolerante si `certutil` falla):
 
 ```powershell
 & "C:\Program Files\Cuadra POS Agent\cuadra-pos-agent.exe" --install-ca
 ```
 
 Cierre y vuelva a abrir el navegador. Confirme que la fecha y hora de Windows son
-correctas.
+correctas y que ejecutó PowerShell como administrador.
 
 ## `401 credenciales inválidas`
 

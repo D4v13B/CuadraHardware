@@ -70,8 +70,11 @@
     </Component>
 
     <CustomAction Id="PrepareCertificates" FileRef="AgentExecutable" ExeCommand="--install-ca"
+                  Execute="deferred" Impersonate="no" Return="check" />
+    <CustomAction Id="RemoveCertificates" FileRef="AgentExecutable" ExeCommand="--uninstall-ca"
                   Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="RemoveCertificates" Before="RemoveFiles" Condition="REMOVE~=&quot;ALL&quot;" />
       <Custom Action="PrepareCertificates" After="InstallFiles" Condition="NOT REMOVE~=&quot;ALL&quot;" />
     </InstallExecuteSequence>
 

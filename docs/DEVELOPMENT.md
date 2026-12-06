@@ -64,6 +64,7 @@ curl.exe -k https://127.0.0.1:17443/health
 | `--console --no-browser` | Servidor en primer plano sin navegador |
 | `--service` | Entrada utilizada exclusivamente por Windows Service Control Manager |
 | `--install-ca` | Genera certificados si faltan e instala la CA local |
+| `--uninstall-ca` | Quita del almacén raíz la CA asociada a `root-ca.crt` |
 
 No ejecute `--service` manualmente: el dispatcher espera ser iniciado por
 Windows.
