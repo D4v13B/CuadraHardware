@@ -273,11 +273,11 @@ mod tests {
     fn parses_thumbprint_from_certutil_output() {
         let sample = "\
 SHA1 hash of file:
-aa bb cc dd ee ff 00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff
+01 02 03 04 05 06 07 08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14
 CertUtil: -hashfile command completed successfully.";
         assert_eq!(
             parse_certutil_sha1_thumbprint(sample),
-            Some("AABBCCDDEEFF00112233445566778899AABBCCDDEEFF".to_owned())
+            Some("0102030405060708090A0B0C0D0E0F1011121314".to_owned())
         );
     }
 }
