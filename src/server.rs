@@ -95,6 +95,7 @@ pub async fn run_server(
         .route("/v1/session", get(local_token).options(preflight))
         .route("/v1/print", post(print_job).options(preflight))
         .route("/v1/printers", get(list_printers).options(preflight))
+        .route("/v1/device/identity", get(device_identity).options(preflight))
         .with_state(state);
     let cancellation = cancellation.unwrap_or_default();
 
@@ -299,6 +300,17 @@ async fn list_printers(State(state): State<Arc<AppState>>, headers: HeaderMap) -
             "serialPorts": serial_ports
         }))
         .into_response(),
+        origin.as_deref(),
+    )
+}
+
+async fn device_identity(headers: HeaderMap) -> Response {
+    let origin = valid_origin(&headers);
+    if headers.contains_key(header::ORIGIN) && origin.is_none() {
+        return (StatusCode::FORBIDDEN, "origen no permitido").into_response();
+    }
+    with_cors(
+        Json(crate::device_identity::resolve_device_identity()).into_response(),
         origin.as_deref(),
     )
 }

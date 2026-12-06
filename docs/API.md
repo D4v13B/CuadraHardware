@@ -56,6 +56,7 @@ lo que otra computadora no puede solicitarlo directamente.
 | `GET` | `/v1/token` | Local | Obtiene automáticamente el token de esta computadora |
 | `GET` | `/v1/session` | Local | Alias de la key para compatibilidad con extensiones |
 | `GET` | `/v1/printers` | Sí | Impresoras de Windows y puertos seriales |
+| `GET` | `/v1/device/identity` | No | MAC primaria y plataforma del equipo (licenciamiento POS) |
 | `POST` | `/v1/print` | Sí | Envía bytes RAW y opcionalmente abre la gaveta o corta el papel |
 
 Las llamadas realizadas desde `/tester` son autorizadas como mismo origen local.
@@ -68,7 +69,7 @@ Respuesta:
 {
   "status": "ok",
   "service": "cuadra-pos-agent",
-  "version": "0.1.6"
+  "version": "0.1.7"
 }
 ```
 
@@ -120,6 +121,22 @@ Respuesta:
 
 Estados normalizados de impresora: `ready`, `printing`, `offline` y `error`.
 `statusCode` conserva el valor original del Spooler.
+
+## `GET /v1/device/identity`
+
+Identificador de hardware para licenciamiento de terminales POS en CuadraERP. No requiere
+token; sólo responde en loopback con la misma política CORS que `/health`.
+
+Respuesta:
+
+```json
+{
+  "mac": "AA:BB:CC:DD:EE:FF",
+  "platform": "Win32"
+}
+```
+
+Si no se puede leer la MAC, `mac` es `null` y el POS usará UUID de navegador.
 
 ## `POST /v1/print`
 

@@ -19,6 +19,7 @@ $installedExecutable = Join-Path $installDirectory "cuadra-pos-agent.exe"
 $dataDirectory = Join-Path $env:ProgramData "Cuadra ERP\Cuadra POS Agent"
 $testerShortcut = Join-Path $env:ProgramData "Microsoft\Windows\Start Menu\Programs\Cuadra POS Agent.url"
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+$localCaScript = Join-Path $PSScriptRoot "install-local-ca.ps1"
 
 function Test-IsAdministrator {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -70,6 +71,22 @@ function Set-AgentDataPermissions {
     if ($dataExitCode -ne 0 -or $logsExitCode -ne 0) {
         Write-Warning "No se pudieron actualizar todos los permisos de $dataDirectory."
     }
+}
+
+function Install-AgentLocalCa {
+    if (-not (Test-Path -LiteralPath $localCaScript)) {
+        throw "No se encontró install-local-ca.ps1 en $($PSScriptRoot)."
+    }
+    & $localCaScript -Action Install -ExecutablePath $installedExecutable -DataDirectory $dataDirectory
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Uninstall-AgentLocalCa {
+    if (-not (Test-Path -LiteralPath $localCaScript)) {
+        Write-Warning "No se encontró install-local-ca.ps1; se omitió la limpieza de la CA."
+        return
+    }
+    & $localCaScript -Action Uninstall -DataDirectory $dataDirectory
 }
 
 function Show-AgentStartupDiagnostics {
@@ -140,9 +157,9 @@ switch ($Action) {
 
         $settings = Get-Content -LiteralPath $configuration -Raw | ConvertFrom-Json
         if ($settings.server.tlsEnabled) {
-            & $installedExecutable --install-ca
-            if ($LASTEXITCODE -ne 0) {
+            if (-not (Install-AgentLocalCa)) {
                 Write-Warning "No se pudo preparar el certificado local. Se continuará únicamente por HTTP."
+                Write-Warning "Puede reintentarlo más tarde con installer\install-local-ca.ps1 o Install-LocalCa.ps1."
                 $settings.server.tlsEnabled = $false
                 if ($null -ne $settings.server.httpPort) {
                     $settings.server.port = $settings.server.httpPort
@@ -260,8 +277,11 @@ switch ($Action) {
         if (Test-Path $testerShortcut) {
             Remove-Item -LiteralPath $testerShortcut -Force
         }
-        if ($RemoveData -and (Test-Path $dataDirectory)) {
-            Remove-Item -LiteralPath $dataDirectory -Recurse -Force
+        if ($RemoveData) {
+            Uninstall-AgentLocalCa
+            if (Test-Path $dataDirectory) {
+                Remove-Item -LiteralPath $dataDirectory -Recurse -Force
+            }
         }
         Write-Host "Cuadra POS Agent desinstalado."
         if (-not $RemoveData) {

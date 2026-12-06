@@ -1,11 +1,18 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = "0.1.6",
-    [switch]$SkipChecks
+    [string]$Version,
+
+    [switch]$SkipChecks,
+    [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
-$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+. (Join-Path $PSScriptRoot "lib\version.ps1")
+$projectRoot = Get-InstallerProjectRoot
+if (-not $Version) {
+    $Version = Get-ProjectVersion -ProjectRoot $projectRoot
+}
+Assert-ProjectVersion -Version $Version -ProjectRoot $projectRoot
 $dist = [IO.Path]::GetFullPath((Join-Path $projectRoot "dist"))
 $packageName = "CuadraPOSAgent-$Version-windows-x64"
 $stage = [IO.Path]::GetFullPath((Join-Path $dist $packageName))
@@ -26,8 +33,13 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "cargo test falló" }
     }
 
-    cargo build --release --target x86_64-pc-windows-msvc
-    if ($LASTEXITCODE -ne 0) { throw "cargo build falló" }
+    if (-not $SkipBuild) {
+        cargo build --release --target x86_64-pc-windows-msvc
+        if ($LASTEXITCODE -ne 0) { throw "cargo build falló" }
+    }
+    elseif (-not (Test-Path "target\x86_64-pc-windows-msvc\release\cuadra-pos-agent.exe")) {
+        throw "No existe cuadra-pos-agent.exe. Compile antes o omita -SkipBuild."
+    }
 
     New-Item -ItemType Directory -Path $dist -Force | Out-Null
     if (Test-Path -LiteralPath $stage) {
@@ -43,12 +55,17 @@ try {
     Copy-Item "target\x86_64-pc-windows-msvc\release\cuadra-pos-agent.exe" $stage
     $managerScript = Join-Path $stage "installer\manage-service.ps1"
     Copy-Item "installer\manage-service.ps1" $managerScript
+    Copy-Item "installer\install-local-ca.ps1" (Join-Path $stage "installer\install-local-ca.ps1")
     Copy-Item "config\config.example.json" (Join-Path $stage "config")
     $installScript = Join-Path $stage "Install.ps1"
     Copy-Item "installer\package\Install.ps1" $installScript
+    $uninstallScript = Join-Path $stage "Uninstall.ps1"
+    Copy-Item "installer\package\Uninstall.ps1" $uninstallScript
+    $repairCaScript = Join-Path $stage "Install-LocalCa.ps1"
+    Copy-Item "installer\package\Install-LocalCa.ps1" $repairCaScript
     Copy-Item "installer\package\LEEME.txt" (Join-Path $stage "LEEME.txt")
 
-    foreach ($script in @($managerScript, $installScript)) {
+    foreach ($script in @($managerScript, $installScript, $uninstallScript, $repairCaScript, (Join-Path $stage "installer\install-local-ca.ps1"))) {
         $contents = [IO.File]::ReadAllText($script)
         [IO.File]::WriteAllText($script, $contents, [Text.UTF8Encoding]::new($true))
     }

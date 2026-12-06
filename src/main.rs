@@ -1,4 +1,5 @@
 mod config;
+mod device_identity;
 mod printer;
 mod security;
 mod server;
@@ -12,6 +13,14 @@ fn main() {
     if args.iter().any(|arg| arg == "--install-ca") {
         if let Err(error) = security::install_local_ca() {
             eprintln!("No se pudo preparar el certificado local: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
+    if args.iter().any(|arg| arg == "--uninstall-ca") {
+        if let Err(error) = security::uninstall_local_ca() {
+            eprintln!("No se pudo quitar el certificado local: {error}");
             std::process::exit(1);
         }
         return;

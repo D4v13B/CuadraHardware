@@ -1,0 +1,17 @@
+Los binarios de release no se versionan en git (carpeta ignorada).
+
+Para generar la versión definida en Cargo.toml:
+
+  Set-ExecutionPolicy -Scope Process Bypass
+  .\installer\build-release.ps1
+
+Artefactos esperados (ejemplo 0.1.7):
+
+  CuadraPOSAgent-0.1.7-windows-x64.zip
+  CuadraPOSAgent-0.1.7-x64.msi
+  CuadraPOSAgent-Setup-0.1.7.exe
+  SHA256SUMS.txt
+  CHANGELOG-0.1.7.md
+
+Requisitos: Windows x64, Rust (target x86_64-pc-windows-msvc), WiX 4.
+Opcional: Inno Setup 6 para el Setup.exe.

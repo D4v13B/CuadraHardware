@@ -24,7 +24,14 @@ La CA y la clave privada son únicas para cada instalación. El certificado incl
 `localhost`, `127.0.0.1` y `::1` como nombres alternativos.
 
 `--install-ca` instala únicamente la CA pública en el almacén raíz del equipo. La
-clave privada permanece en `ProgramData`.
+operación es idempotente: si la misma huella ya está confiada, no hace nada. En
+instalaciones ZIP, Inno Setup y `manage-service.ps1`, el script
+`installer/install-local-ca.ps1` vuelve a intentar la confianza con la API de
+certificados de Windows si `certutil` falla.
+
+`--uninstall-ca` elimina del almacén raíz la CA cuya huella coincide con
+`certs\root-ca.crt` (por ejemplo al desinstalar con `-RemoveData`). La clave
+privada permanece en `ProgramData`.
 
 ## Token
 

@@ -113,17 +113,114 @@ pub fn install_local_ca() -> Result<(), Box<dyn std::error::Error + Send + Sync>
     let root = ensure_certificates()?;
     #[cfg(windows)]
     {
+        if let Some(thumbprint) = windows_cert_thumbprint(&root)?
+            && windows_root_store_has_thumbprint(&thumbprint)?
+        {
+            return Ok(());
+        }
         let status = std::process::Command::new("certutil.exe")
             .args(["-f", "-addstore", "Root"])
             .arg(&root)
             .status()?;
         if !status.success() {
+            if let Some(thumbprint) = windows_cert_thumbprint(&root)?
+                && windows_root_store_has_thumbprint(&thumbprint)?
+            {
+                return Ok(());
+            }
             return Err(format!("certutil terminó con {status}").into());
         }
     }
     #[cfg(not(windows))]
     tracing::warn!(path = %root.display(), "instale manualmente la CA local en este sistema");
     Ok(())
+}
+
+pub fn uninstall_local_ca() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    #[cfg(windows)]
+    {
+        let root_path = data_dir().join("certs").join("root-ca.crt");
+        if root_path.exists()
+            && let Some(thumbprint) = windows_cert_thumbprint(&root_path)?
+        {
+            windows_remove_root_by_thumbprint(&thumbprint)?;
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = data_dir();
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn windows_cert_thumbprint(
+    path: &std::path::Path,
+) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
+    let output = std::process::Command::new("certutil.exe")
+        .args(["-hashfile"])
+        .arg(path)
+        .arg("SHA1")
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("certutil -hashfile terminó con {}", output.status).into());
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    Ok(parse_certutil_sha1_thumbprint(&text))
+}
+
+fn parse_certutil_sha1_thumbprint(stdout: &str) -> Option<String> {
+    for line in stdout.lines() {
+        let candidate = line.trim();
+        if candidate.is_empty() || candidate.contains("hash") || candidate.contains("CertUtil") {
+            continue;
+        }
+        let hex: String = candidate
+            .split_whitespace()
+            .flat_map(|part| part.chars())
+            .filter(|ch| ch.is_ascii_hexdigit())
+            .collect::<String>()
+            .to_ascii_uppercase();
+        if hex.len() == 40 {
+            return Some(hex);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn windows_root_store_has_thumbprint(
+    thumbprint: &str,
+) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    let output = std::process::Command::new("certutil.exe")
+        .args(["-store", "Root"])
+        .output()?;
+    if !output.status.success() {
+        return Err(format!("certutil -store terminó con {}", output.status).into());
+    }
+    let text = String::from_utf8_lossy(&output.stdout).to_ascii_uppercase();
+    Ok(text.contains(&thumbprint.to_ascii_uppercase()))
+}
+
+#[cfg(windows)]
+fn windows_remove_root_by_thumbprint(
+    thumbprint: &str,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let formatted = thumbprint
+        .chars()
+        .collect::<Vec<_>>()
+        .chunks(2)
+        .map(|pair| pair.iter().collect::<String>())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let status = std::process::Command::new("certutil.exe")
+        .args(["-delstore", "Root"])
+        .arg(&formatted)
+        .status()?;
+    if status.success() || status.code() == Some(0x80092004_u32 as i32) {
+        return Ok(());
+    }
+    Err(format!("certutil -delstore terminó con {status}").into())
 }
 
 fn write_secret(path: &std::path::Path, contents: &[u8]) -> io::Result<()> {
@@ -163,12 +260,24 @@ fn restrict_to_service(path: &std::path::Path) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::constant_time_eq;
+    use super::{constant_time_eq, parse_certutil_sha1_thumbprint};
 
     #[test]
     fn compares_tokens() {
         assert!(constant_time_eq(b"secret", b"secret"));
         assert!(!constant_time_eq(b"secret", b"other!"));
         assert!(!constant_time_eq(b"short", b"longer"));
+    }
+
+    #[test]
+    fn parses_thumbprint_from_certutil_output() {
+        let sample = "\
+SHA1 hash of file:
+aa bb cc dd ee ff 00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff
+CertUtil: -hashfile command completed successfully.";
+        assert_eq!(
+            parse_certutil_sha1_thumbprint(sample),
+            Some("AABBCCDDEEFF00112233445566778899AABBCCDDEEFF".to_owned())
+        );
     }
 }
