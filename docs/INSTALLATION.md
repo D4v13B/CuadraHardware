@@ -74,6 +74,27 @@ Todos los comandos salvo `Status` requieren PowerShell como administrador.
 .\installer\manage-service.ps1 Uninstall -RemoveData
 ```
 
+Desde el paquete ZIP también puede usar `Uninstall.ps1` (equivalente a los comandos
+anteriores) y `Install-LocalCa.ps1` para volver a confiar la CA sin reinstalar el
+servicio.
+
+## Certificado local (HTTPS)
+
+La instalación confía automáticamente la CA única del equipo en
+`LocalMachine\Root`. El script `installer\install-local-ca.ps1` es idempotente: puede
+ejecutarse varias veces tras un fallo o una actualización.
+
+```powershell
+# Reparar confianza HTTPS sin tocar el servicio
+.\Install-LocalCa.ps1
+
+# Diagnóstico
+.\installer\install-local-ca.ps1 -Action Status
+```
+
+Si la instalación de la CA falla, el agente continúa sólo por HTTP hasta que se
+ejecute la reparación anterior como administrador.
+
 `Stop` no cambia el tipo de inicio: Windows podrá iniciarlo en el próximo
 arranque. Use `Disable` para detenerlo de forma permanente hasta ejecutar
 `Enable`.
@@ -89,6 +110,32 @@ Compile la nueva versión y vuelva a ejecutar:
 El script detiene el servicio, reemplaza el binario, conserva los datos y vuelve
 a iniciarlo.
 
+## Generar todos los artefactos de release
+
+En una máquina Windows con Rust, WiX e Inno Setup 6 (opcional para el
+`Setup.exe`):
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\installer\build-release.ps1
+```
+
+La versión se lee de `Cargo.toml` (actualmente **0.1.7**). Salida en `dist\`:
+
+- `CuadraPOSAgent-<versión>-windows-x64.zip`
+- `CuadraPOSAgent-<versión>-x64.msi`
+- `CuadraPOSAgent-Setup-<versión>.exe` (si Inno Setup está instalado)
+- `SHA256SUMS.txt`
+- `CHANGELOG-<versión>.md`
+
+Para omitir pruebas o algún formato:
+
+```powershell
+.\installer\build-release.ps1 -SkipTests
+.\installer\build-release.ps1 -SkipSetup
+.\installer\build-release.ps1 -SkipMsi -SkipSetup
+```
+
 ## MSI con WiX
 
 Requisitos adicionales:
@@ -103,13 +150,13 @@ Construcción:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\installer\build-installer.ps1 -Version 0.1.6
+.\installer\build-installer.ps1
 ```
 
 Salida:
 
 ```text
-dist\CuadraPOSAgent-0.1.6-x64.msi
+dist\CuadraPOSAgent-0.1.7-x64.msi
 dist\SHA256SUMS.txt
 ```
 
@@ -122,14 +169,14 @@ Con Inno Setup 6 instalado:
 
 ```powershell
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-  "/DMyAppVersion=0.1.6" `
+  "/DMyAppVersion=0.1.7" `
   ".\installer\CuadraPOSAgent.iss"
 ```
 
 Salida esperada:
 
 ```text
-dist\CuadraPOSAgent-Setup-0.1.6.exe
+dist\CuadraPOSAgent-Setup-0.1.7.exe
 ```
 
 ## Verificación posterior

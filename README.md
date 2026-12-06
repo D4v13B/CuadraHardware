@@ -66,19 +66,21 @@ Para rehabilitarlo:
 
 ## Compilación release
 
+Solo el ejecutable:
+
 ```powershell
 rustup target add x86_64-pc-windows-msvc
-cargo fmt --check
-cargo clippy --release --target x86_64-pc-windows-msvc -- -D warnings
-cargo test --release --target x86_64-pc-windows-msvc
 cargo build --release --target x86_64-pc-windows-msvc
 ```
 
-Resultado:
+Paquetes para distribución (ZIP, MSI, Setup y sumas SHA-256):
 
-```text
-target\x86_64-pc-windows-msvc\release\cuadra-pos-agent.exe
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\installer\build-release.ps1
 ```
+
+Ver [Instalación — Generar artefactos](docs/INSTALLATION.md#generar-todos-los-artefactos-de-release).
 
 ## Documentación
 

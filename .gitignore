@@ -1,5 +1,6 @@
 /target/
-/dist/
+/dist/*
+!/dist/RELEASE.txt
 /data/
 *.log
 *.pfx

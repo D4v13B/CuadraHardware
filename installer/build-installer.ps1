@@ -1,11 +1,18 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = "0.1.6",
-    [switch]$SkipTests
+    [string]$Version,
+
+    [switch]$SkipTests,
+    [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
-$projectRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
+. (Join-Path $PSScriptRoot "lib\version.ps1")
+$projectRoot = Get-InstallerProjectRoot
+if (-not $Version) {
+    $Version = Get-ProjectVersion -ProjectRoot $projectRoot
+}
+Assert-ProjectVersion -Version $Version -ProjectRoot $projectRoot
 Push-Location $projectRoot
 try {
     foreach ($command in @("cargo", "wix")) {
@@ -22,8 +29,10 @@ try {
         cargo test --release --target x86_64-pc-windows-msvc
         if ($LASTEXITCODE -ne 0) { throw "cargo test falló" }
     }
-    cargo build --release --target x86_64-pc-windows-msvc
-    if ($LASTEXITCODE -ne 0) { throw "cargo build falló" }
+    if (-not $SkipBuild) {
+        cargo build --release --target x86_64-pc-windows-msvc
+        if ($LASTEXITCODE -ne 0) { throw "cargo build falló" }
+    }
 
     $dist = Join-Path $projectRoot "dist"
     New-Item -ItemType Directory -Path $dist -Force | Out-Null
