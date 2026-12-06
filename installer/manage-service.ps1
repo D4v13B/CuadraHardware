@@ -193,8 +193,24 @@ switch ($Action) {
             "IconIndex=0"
         ) | Set-Content -LiteralPath $testerShortcut -Encoding ascii
         try {
-            Start-Service -Name $serviceName
-            Wait-ServiceState "Running"
+            $started = $false
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+                try {
+                    Start-Service -Name $serviceName -ErrorAction Stop
+                    Wait-ServiceState "Running"
+                    $started = $true
+                    break
+                }
+                catch {
+                    if ($attempt -eq 5) {
+                        throw
+                    }
+                    Start-Sleep -Seconds 2
+                }
+            }
+            if (-not $started) {
+                throw "No se pudo iniciar el servicio después de varios intentos."
+            }
         }
         catch {
             Show-AgentStartupDiagnostics
